@@ -1,0 +1,142 @@
+<!DOCTYPE html><html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard - Cotação do Ouro</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: #f5f5f5;
+    }
+    header {
+      padding: 20px;
+      text-align: center;
+      font-size: 24px;
+      font-weight: bold;
+    }
+    .container {
+      max-width: 1200px;
+      margin: auto;
+      padding: 20px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 20px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    }
+    .price {
+      font-size: 28px;
+      font-weight: bold;
+      text-align: center;
+      margin-top: 10px;
+      color: gold;
+    }
+    .status {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 14px;
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body>
+  <header>📊 Dashboard Interativo - Cotação do Ouro</header>
+  <div class="container">
+    <div class="card">
+      <canvas id="goldChart"></canvas>
+      <div class="price" id="currentPrice">Preço Atual: --</div>
+      <div class="status" id="status">Inicializando...</div>
+    </div>
+  </div>  <script>
+    let chart;
+
+    // 🔴 API ORIGINAL
+    const API_URL = "https://api.metals.live/v1/spot/gold";
+
+    // 🔴 PROXY CORS (necessário se abrir o HTML direto no navegador)
+    const CORS_PROXY = "https://api.allorigins.win/raw?url=";
+
+    async function fetchGoldData() {
+      try {
+        document.getElementById("status").innerText = "Conectando à API...";
+
+        const response = await fetch(CORS_PROXY + encodeURIComponent(API_URL));
+
+        if (!response.ok) throw new Error("Erro HTTP " + response.status);
+
+        const data = await response.json();
+
+        console.log("Resposta da API:", data);
+
+        if (!data || !data[0] || !data[0].gold) {
+          throw new Error("Formato JSON inesperado");
+        }
+
+        const price = data[0].gold;
+        const now = new Date().toLocaleTimeString();
+
+        updateChart(now, price);
+
+        document.getElementById("currentPrice").innerText =
+          "Preço Atual: $" + Number(price).toFixed(2);
+
+        document.getElementById("status").innerText =
+          "Última atualização: " + new Date().toLocaleString();
+
+      } catch (error) {
+        document.getElementById("status").innerText =
+          "Erro: " + error.message;
+        console.error("Erro detalhado:", error);
+      }
+    }
+
+    function updateChart(label, price) {
+      if (!chart) {
+        const ctx = document.getElementById('goldChart').getContext('2d');
+        chart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: [label],
+            datasets: [{
+              label: 'Preço do Ouro (USD/oz)',
+              data: [price],
+              borderColor: 'gold',
+              backgroundColor: 'rgba(255,215,0,0.2)',
+              borderWidth: 2,
+              tension: 0.3,
+              fill: true
+            }]
+          },
+          options: {
+            responsive: true,
+            plugins: {
+              legend: { labels: { color: '#fff' } }
+            },
+            scales: {
+              x: { ticks: { color: '#fff' } },
+              y: { ticks: { color: '#fff' } }
+            }
+          }
+        });
+      } else {
+        chart.data.labels.push(label);
+        chart.data.datasets[0].data.push(price);
+
+        if (chart.data.labels.length > 30) {
+          chart.data.labels.shift();
+          chart.data.datasets[0].data.shift();
+        }
+
+        chart.update();
+      }
+    }
+
+    fetchGoldData();
+    setInterval(fetchGoldData, 30000);
+  </script></body>
+</html>
